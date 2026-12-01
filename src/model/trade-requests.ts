@@ -71,10 +71,14 @@ export interface OrderTransactionsRequest {
   orderId?: number;
   symbol?: string;
   secType?: string;
-  /** 毫秒时间戳 */
+  /** @deprecated Will be removed in a future version. Use sinceDate instead. */
   startDate?: number;
-  /** 毫秒时间戳 */
+  /** @deprecated Will be removed in a future version. Use toDate instead. */
   endDate?: number;
+  /** yyyyMMdd */
+  sinceDate?: string;
+  /** yyyyMMdd */
+  toDate?: string;
   limit?: number;
   expiry?: string;
   strike?: number;
