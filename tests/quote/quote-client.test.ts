@@ -51,6 +51,26 @@ describe('QuoteClient', () => {
       expect(result[0].amount).toBe(123456.78);
     });
 
+    it('getRealTimeQuote 可选夜盘参数与独立快照', async () => {
+      vi.mocked(mockHttpClient.executeRequest).mockResolvedValue(successResponse([{
+        symbol: 'AAPL', bidPrice: 150, overnightTrading: {
+          latestPrice: 152.5, volume: 0, tradingStatus: 5,
+        },
+      }]));
+      const quote = await qc.getRealTimeQuote({ symbols: ['AAPL'], includeHourTrading: true, includeOvernight: false });
+      expect(capturedBiz(mockHttpClient)).toEqual({ symbols: ['AAPL'], include_hour_trading: true, include_overnight: false });
+      expect(quote[0].overnightTrading?.volume).toBe(0);
+      expect(quote[0].bidPrice).toBe(150);
+
+      vi.mocked(mockHttpClient.executeRequest).mockClear();
+      await qc.getRealTimeQuote({ symbols: ['AAPL'], includeOvernight: true });
+      expect(capturedBiz(mockHttpClient)).toEqual({ symbols: ['AAPL'], include_overnight: true });
+
+      vi.mocked(mockHttpClient.executeRequest).mockClear();
+      await qc.getRealTimeQuote({ symbols: ['AAPL'] });
+      expect(capturedBiz(mockHttpClient)).toEqual({ symbols: ['AAPL'] });
+    });
+
     it('getRealTimeQuote crypto 发送 sec_type 并返回 amount', async () => {
       vi.mocked(mockHttpClient.executeRequest).mockResolvedValue(successResponse([{ symbol: 'BTCUSD', latestPrice: 65000, amount: 987654.32 }]));
       const result = await qc.getRealTimeQuote({ symbols: ['BTCUSD'], secType: 'CC' });

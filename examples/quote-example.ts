@@ -49,8 +49,8 @@ async function main() {
   } catch (e) { fail('getMarketState(US)', e); }
 
   try {
-    const briefs = await qc.getRealTimeQuote({ symbols: ['AAPL', 'TSLA'] });
-    ok('getRealTimeQuote', briefs.map(b => `${b.symbol}=${b.latestPrice}`).join(' '));
+    const briefs = await qc.getRealTimeQuote({ symbols: ['AAPL', 'TSLA'], includeOvernight: true });
+    ok('getRealTimeQuote', briefs.map(b => `${b.symbol}=${b.latestPrice} overnight=${b.overnightTrading?.latestPrice ?? '-'}/vol=${b.overnightTrading?.volume ?? '-'}`).join(' '));
   } catch (e) { fail('getRealTimeQuote', e); }
 
   try {

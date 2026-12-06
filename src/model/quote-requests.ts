@@ -16,6 +16,7 @@
 export interface BriefRequest {
   symbols?: string[];
   includeHourTrading?: boolean;
+  includeOvernight?: boolean;
   secType?: string;
   lang?: string;
 }
