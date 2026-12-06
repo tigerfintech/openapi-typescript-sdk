@@ -49,7 +49,7 @@ async function main() {
   } catch (e) { fail('getMarketState(US)', e); }
 
   try {
-    const briefs = await qc.getRealTimeQuote({ symbols: ['AAPL', 'TSLA'] });
+    const briefs = await qc.getRealTimeQuote({ symbols: ['AAPL', 'TSLA'], includeOvernight: true });
     ok('getRealTimeQuote', briefs.map(b => `${b.symbol}=${b.latestPrice}`).join(' '));
   } catch (e) { fail('getRealTimeQuote', e); }
 

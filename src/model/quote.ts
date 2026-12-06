@@ -24,10 +24,24 @@ export interface OptionHourTrading {
   preClose?: number;
 }
 
+/** Optional US overnight trade snapshot; symbol and bid/ask remain on Brief. */
+export interface OvernightTrading {
+  latestPrice?: number;
+  preClose?: number;
+  volume?: number;
+  amount?: number;
+  change?: number;
+  changeRate?: number;
+  amplitude?: number;
+  timestamp?: number;
+  tradingStatus?: number;
+}
+
 export interface Brief {
   cumVolume?: number;
   cumAmount?: number;
   hourTrading?: OptionHourTrading | null;
+  overnightTrading?: OvernightTrading | null;
   symbol: string;
   open?: number;
   high?: number;
