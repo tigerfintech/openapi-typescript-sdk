@@ -50,7 +50,7 @@ async function main() {
 
   try {
     const briefs = await qc.getRealTimeQuote({ symbols: ['AAPL', 'TSLA'], includeOvernight: true });
-    ok('getRealTimeQuote', briefs.map(b => `${b.symbol}=${b.latestPrice}`).join(' '));
+    ok('getRealTimeQuote', briefs.map(b => `${b.symbol}=${b.latestPrice} overnight=${b.overnightTrading?.latestPrice ?? '-'}/vol=${b.overnightTrading?.volume ?? '-'}`).join(' '));
   } catch (e) { fail('getRealTimeQuote', e); }
 
   try {
