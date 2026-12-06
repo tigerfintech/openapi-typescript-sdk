@@ -5,11 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.10] - 2026-12-06
+## [0.5.11] - 2026-12-06
 
 ### New
 
 - `getRealTimeQuote` 支持通过可选 `includeOvernight` 获取美股夜盘实时行情，结果新增可选的 `overnightTrading` 快照。
+
+## [0.5.10] - 2026-12-01
+
+### New
+
+- `OrderTransactionsRequest` 新增 `sinceDate` / `toDate`（`yyyyMMdd`）日期过滤。
+
+### Deprecated
+
+- `OrderTransactionsRequest` 的 `startDate` / `endDate` 标记为废弃，后续版本将删除，请改用 `sinceDate` / `toDate`。
 
 ## [0.5.9] - 2026-11-26
 
