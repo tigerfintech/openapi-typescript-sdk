@@ -139,3 +139,118 @@ describe('fix/bug-fixes: unmarshalData 双重编码', () => {
     expect(unmarshalData(null)).toBeUndefined();
   });
 });
+
+describe('conditional order wire fields', () => {
+  it('converts nested keys without changing groups, decimals, large IDs or false', () => {
+    const request = createApiRequest('place_order', {
+      orderType: 'MOO', tradingSessionType: 'RTH', totalQuantityScale: 0,
+      triggerCount: 3, outsideRth: false,
+      conditions: [
+        { id: 1, type: 'PRICE', value: '100.0000', operator: 'GE', conjunction: 'OR',
+          contractId: '9223372036854775807', tradingSessionType: 'PRE_RTH_POST' },
+        { id: 2, type: 'ASK_PRICE', value: '100.2500', operator: 'LT',
+          contractId: '9007199254740993', tradingSessionType: 'OVERNIGHT' },
+        { id: 2, type: 'BID_PRICE', value: '99.0000', operator: 'NE', conjunction: 'AND',
+          contractId: 42, tradingSessionType: 'HK_AUC_CTS' },
+      ],
+    });
+    expect(JSON.parse(request.bizContent)).toEqual({
+      order_type: 'MOO', trading_session_type: 'RTH', total_quantity_scale: 0,
+      trigger_count: 3, outside_rth: false,
+      conditions: [
+        { id: 1, type: 'PRICE', value: '100.0000', operator: 'GE', conjunction: 'OR',
+          contract_id: '9223372036854775807', trading_session_type: 'PRE_RTH_POST' },
+        { id: 2, type: 'ASK_PRICE', value: '100.2500', operator: 'LT',
+          contract_id: '9007199254740993', trading_session_type: 'OVERNIGHT' },
+        { id: 2, type: 'BID_PRICE', value: '99.0000', operator: 'NE', conjunction: 'AND',
+          contract_id: 42, trading_session_type: 'HK_AUC_CTS' },
+      ],
+    });
+    const conditions = JSON.parse(request.bizContent).conditions;
+    expect(Object.keys(conditions[1]).slice(-2)).toEqual(['contract_id', 'trading_session_type']);
+  });
+
+  it.each([undefined, null, false, true])('preserves the query filter %s', (isConditionalOrder) => {
+    const request = createApiRequest('orders', { account: 'DU123', isConditionalOrder });
+    expect(JSON.parse(request.bizContent)).toEqual(isConditionalOrder === undefined
+      ? { account: 'DU123' }
+      : { account: 'DU123', is_conditional_order: isConditionalOrder });
+  });
+
+  it.each([false, true])('keeps HTTP camelCase metadata and int64 IDs (double encoded: %s)', (doubleEncoded) => {
+    const detail = '{"conditions":[{"id":1,"value":"100.0000","contractId":9223372036854775807,'
+      + '"contractInfo":{"secType":"OPT","symbol":"MSFT","expiry":"20261218","strike":"100.0000",'
+      + '"market":"US","right":"CALL","contractMajorDescription":"触发合约","contractExtraDescription":""}}]}';
+    const body = doubleEncoded
+      ? JSON.stringify({ code: 0, message: 'success', data: detail, timestamp: 1700000000 })
+      : '{"code":0,"message":"success","data":' + detail + ',"timestamp":1700000000}';
+    const order = unmarshalData<import('../../src').Order>(parseApiResponse(body).data);
+    expect(order?.conditions?.[0]).toEqual({
+      id: 1, value: '100.0000', contractId: '9223372036854775807',
+      contractInfo: { secType: 'OPT', symbol: 'MSFT', expiry: '20261218', strike: '100.0000',
+        market: 'US', right: 'CALL', contractMajorDescription: '触发合约', contractExtraDescription: '' },
+    });
+  });
+});
+
+describe('conditional contractId precision before JSON.parse', () => {
+  const contractInfo = {
+    secType: 'OPT', symbol: 'MSFT', expiry: '20261218', strike: '100.0000',
+    market: 'US', right: 'CALL', contractMajorDescription: '触发合约', contractExtraDescription: '',
+  };
+  const cases = [
+    ['9007199254740992', '9007199254740992'],
+    ['-9007199254740992', '-9007199254740992'],
+    ['9007199254740993', '9007199254740993'],
+    ['-9007199254740993', '-9007199254740993'],
+    ['9223372036854775807', '9223372036854775807'],
+    ['-9223372036854775808', '-9223372036854775808'],
+    ['9007199254740991', Number.MAX_SAFE_INTEGER],
+    ['-9007199254740991', Number.MIN_SAFE_INTEGER],
+  ] as const;
+
+  describe.each(['object', 'array', 'items'] as const)('%s data', (shape) => {
+    describe.each([false, true])('double encoded: %s', (doubleEncoded) => {
+      it.each(cases)('preserves bare signed integer %s as %s', (literal, expected) => {
+        const order = '{"id":123,"symbol":"AAPL","conditions":[{"id":1,"value":"100.0000",'
+          + '"contractId":' + literal + ',"contractInfo":' + JSON.stringify(contractInfo) + '},'
+          + '{"id":2,"contractId":42},{"id":2,"contractId":"9007199254740993","contractInfo":null}]}';
+        const data = shape === 'object' ? order : shape === 'array' ? '[' + order + ']' : '{"items":[' + order + ']}';
+        const body = '{"code":0,"message":"success","data":'
+          + (doubleEncoded ? JSON.stringify(data) : data) + ',"timestamp":1700000000000000}';
+        const response = parseApiResponse(body);
+        const result = unmarshalData<import('../../src').Order | import('../../src').Order[]
+          | { items: import('../../src').Order[] }>(response.data);
+        const detail = Array.isArray(result) ? result[0] : result && 'items' in result ? result.items[0] : result;
+        expect(detail?.conditions).toEqual([
+          { id: 1, value: '100.0000', contractId: expected, contractInfo },
+          { id: 2, contractId: 42 },
+          { id: 2, contractId: '9007199254740993', contractInfo: null },
+        ]);
+        expect(response.timestamp).toBe(1700000000000000);
+      });
+    });
+  });
+
+  it('recognizes escaped property names and keeps whitespace and string contents', () => {
+    const data = '{\n "cond\\u0069tions" : [\n {"contract\\u0049d" : 9007199254740993,'
+      + '"value":"100.0000","contractInfo":{"symbol":"quoted \\"symbol\\""}},'
+      + '{"contractId": null}, {"contractId":"9223372036854775807"} ] }';
+    const result = unmarshalData<import('../../src').Order>(data);
+    expect(result?.conditions).toEqual([
+      { contractId: '9007199254740993', value: '100.0000', contractInfo: { symbol: 'quoted "symbol"' } },
+      { contractId: null }, { contractId: '9223372036854775807' },
+    ]);
+  });
+
+  it.each(['9007199254740993.0', '9007199254740993e0'])('keeps non-integer literal %s on the original path', (literal) => {
+    const data = '{"conditions":[{"contractId":' + literal + '}]}';
+    const result = unmarshalData<import('../../src').Order>(data);
+    expect(result?.conditions?.[0].contractId).toBe(Number(literal));
+  });
+
+  it('keeps invalid JSON and double-encoded non-JSON error behavior', () => {
+    expect(() => parseApiResponse('{"code":0,"data":{"conditions":[{"contractId":9007199254740993}]}')).toThrow();
+    expect(unmarshalData('not JSON')).toBe('not JSON');
+  });
+});

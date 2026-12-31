@@ -415,6 +415,17 @@ const { createClientConfig } = require('@tigeropenapi/tigeropen');
 - [Tiger Brokers OpenAPI Docs](https://docs-en.itigerup.com/docs/)
 - [npm package](https://www.npmjs.com/package/@tigeropenapi/tigeropen)
 
+## Conditional orders and MOO/MOC
+
+Set `conditions` explicitly; the SDK exports `OrderConditionType`, `OrderConditionOperator`, and
+`OrderConditionConjunction` for convenience. Use the same explicit `triggerCount` on creation and
+its preview when needed, and do not copy it to modification requests. OCA and attached-order
+helpers do not generate conditions for legs. `mooOrder` and `mocOrder` default to regular trading
+hours for eligible US STK/FCN orders. Availability is session-dependent and excludes paper trading.
+
+The existing integration suite has one ordinary conditional BUY limit-order round trip.
+OCA condition serialization is covered by offline tests.
+
 ## License
 
 [MIT License](LICENSE)

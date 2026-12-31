@@ -22,6 +22,21 @@ import {
   contractLeg,
 } from '../../src/model/order-helpers';
 import { OrderType, TimeInForce, PriceType } from '../../src/model/enums';
+import { mooOrder, mocOrder } from '../../src';
+
+describe.each([
+  ['MOO', mooOrder],
+  ['MOC', mocOrder],
+] as const)('%s market order factory', (orderType, factory) => {
+  it('sets the auction order type and keeps the explicitly supplied quantity scale', () => {
+    const order = factory('DU123', 'AAPL', 'STK', 'BUY', 125, 2);
+    expect(order).toEqual({
+      account: 'DU123', symbol: 'AAPL', secType: 'STK', action: 'BUY',
+      orderType, timeInForce: TimeInForce.DAY, tradingSessionType: 'RTH',
+      outsideRth: false, totalQuantity: 125, totalQuantityScale: 2,
+    });
+  });
+});
 
 describe('marketOrder', () => {
   it('应构造市价单', () => {

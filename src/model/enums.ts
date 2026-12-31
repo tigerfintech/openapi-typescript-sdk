@@ -38,6 +38,8 @@ export enum Currency {
 /** 订单类型枚举 */
 export enum OrderType {
   MKT = 'MKT',
+  MOO = 'MOO',
+  MOC = 'MOC',
   LMT = 'LMT',
   STP = 'STP',
   STP_LMT = 'STP_LMT',
@@ -48,6 +50,32 @@ export enum OrderType {
   VWAP = 'VWAP',
   OCA = 'OCA',
   ICEBERG = 'ICEBERG',
+}
+
+/** Price source used to evaluate an order condition. */
+export enum OrderConditionType {
+  /** Instrument price. */
+  PRICE = 'PRICE',
+  /** Best ask. */
+  ASK_PRICE = 'ASK_PRICE',
+  /** Best bid. */
+  BID_PRICE = 'BID_PRICE',
+}
+
+/** Comparison operator for an order condition. */
+export enum OrderConditionOperator {
+  EQ = 'EQ',
+  NE = 'NE',
+  GT = 'GT',
+  LT = 'LT',
+  GE = 'GE',
+  LE = 'LE',
+}
+
+/** Logical relationship between conditions or groups. */
+export enum OrderConditionConjunction {
+  AND = 'AND',
+  OR = 'OR',
 }
 
 /** 冰山单价格类型 */

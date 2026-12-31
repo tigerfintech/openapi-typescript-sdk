@@ -13,7 +13,7 @@ import { createApiRequest } from '../client/api-request';
 import { unmarshalData } from '../client/api-response';
 import * as tokenMethods from '../client/token-methods';
 import type { TokenManager } from '../config/token-manager';
-import type { OrderRequest, Order } from '../model/order';
+import type { OrderRequest, Order, OrderCondition } from '../model/order';
 import type { Contract } from '../model/contract';
 import type { Position } from '../model/position';
 import type {
@@ -86,6 +86,19 @@ function withAccount<T extends { account?: string }>(req: T | undefined, account
   const r = { ...(req ?? {}) } as T;
   if (!r.account) r.account = account;
   return r;
+}
+
+/** Select the seven request fields, keeping response-only contractInfo out of requests. */
+function toWireCondition(condition: OrderCondition): OrderCondition {
+  return {
+    id: condition.id,
+    type: condition.type,
+    value: condition.value,
+    operator: condition.operator,
+    conjunction: condition.conjunction,
+    contractId: condition.contractId,
+    tradingSessionType: condition.tradingSessionType,
+  };
 }
 
 /** Trading client wrapping all trade-related APIs. */
@@ -214,8 +227,14 @@ export class TradeClient {
    * Python SDK behavior when the user passes an empty AlgoParams().
    */
   private marshalOrderForWire(order: OrderRequest): Record<string, unknown> {
-    const { algoParams, ...rest } = order;
+    const { conditions, ocaOrders, algoParams, ...rest } = order;
     const withAccount: Record<string, unknown> = { ...rest, account: this.account };
+    // Request conditions carry only the seven request fields; response-only contractInfo never goes on the wire.
+    withAccount.conditions = conditions == null ? conditions : conditions.map(toWireCondition);
+    withAccount.ocaOrders = ocaOrders == null ? ocaOrders : ocaOrders.map((leg) => ({
+      ...leg,
+      conditions: leg.conditions == null ? leg.conditions : leg.conditions.map(toWireCondition),
+    }));
     if (algoParams === undefined) return withAccount;
 
     // Already a tag/value array (advanced callers who want raw control)

@@ -22,6 +22,40 @@ export function marketOrder(
   };
 }
 
+/** Market-on-open order. */
+export function mooOrder(
+  account: string,
+  symbol: string,
+  secType: string,
+  action: string,
+  quantity: number,
+  quantityScale?: number,
+): OrderRequest {
+  return {
+    ...marketOrder(account, symbol, secType, action, quantity),
+    orderType: OrderType.MOO,
+    tradingSessionType: 'RTH',
+    totalQuantityScale: quantityScale,
+  };
+}
+
+/** Market-on-close order. */
+export function mocOrder(
+  account: string,
+  symbol: string,
+  secType: string,
+  action: string,
+  quantity: number,
+  quantityScale?: number,
+): OrderRequest {
+  return {
+    ...marketOrder(account, symbol, secType, action, quantity),
+    orderType: OrderType.MOC,
+    tradingSessionType: 'RTH',
+    totalQuantityScale: quantityScale,
+  };
+}
+
 /** Limit order */
 export function limitOrder(
   account: string,
