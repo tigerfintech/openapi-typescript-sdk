@@ -16,10 +16,11 @@
  *   TIGER_RUN_INTEG=true npm run test:integ
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { shouldRun, buildTradeClient, buildQuoteClient } from './integ-setup';
+import { shouldRun, buildTradeClient, buildQuoteClient, isConditionalWriteEnabled } from './integ-setup';
 import type { TradeClient } from '../../src/trade/trade-client';
 import type { OrderRequest } from '../../src/model/order';
 import { PriceType } from '../../src/model/enums';
+import { OrderConditionConjunction, OrderConditionOperator, OrderConditionType } from '../../src';
 import { diagnostic, resolveExercisableOptionPosition, resolveFilledOrderId, resolveUsFopContract, yearsAgo, todayStr, isMarketTrading } from './_helpers';
 
 describe.skipIf(!shouldRun())('TradeClient integration tests', () => {
@@ -689,6 +690,26 @@ describe.skipIf(!shouldRun())('TradeClient integration tests', () => {
       };
     }
 
+    /** Cleanup for this iteration's conditional-order write test. */
+    async function cancelConditionalOrder(orderId: number | string, context: string): Promise<void> {
+      let delay = 1000;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await tc.cancelOrder(orderId);
+          return;
+        } catch (e: any) {
+          const msg = String(e?.message ?? e);
+          if (matches(msg, TERMINAL_ORDER_PATTERNS)) return;
+          if (matches(msg, RATE_LIMIT_PATTERNS) && attempt < 2) {
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            delay *= 2;
+            continue;
+          }
+          throw new Error(`${context}: cancelOrder failed for order ${orderId}: ${msg}`);
+        }
+      }
+    }
+
     it('placeOrder — place + cancel round-trip', async () => {
       let placed: Awaited<ReturnType<typeof tc.placeOrder>>;
       try {
@@ -736,6 +757,67 @@ describe.skipIf(!shouldRun())('TradeClient integration tests', () => {
       } finally {
         // Best-effort cleanup — cancel may also fail if already terminal.
         try { await tc.cancelOrder(orderId); } catch { /* ignore */ }
+      }
+    });
+
+    // 触发价设在市价之上，条件永不满足，订单不会成交。
+    it.skipIf(!isConditionalWriteEnabled())('conditional order — place, query, modify, cancel', async () => {
+      // conditions[].id 是下游的条件分组键，必须由调用方显式给出；
+      // SDK 不会按数组下标补齐，缺失时下游返回 bad_request:conditions error。
+      const conditionalOrder: OrderRequest = limitBuyOrder({
+        conditions: [
+          {
+            id: 1,
+            type: OrderConditionType.PRICE,
+            value: '999999.0000',
+            operator: OrderConditionOperator.GT,
+            conjunction: OrderConditionConjunction.AND,
+          },
+        ],
+        triggerCount: 1,
+      });
+
+      let placed: Awaited<ReturnType<typeof tc.placeOrder>>;
+      try {
+        placed = await tc.placeOrder(conditionalOrder);
+      } catch (e: any) {
+        if (isBoundarySkip(String(e?.message ?? e))) return;
+        throw e;
+      }
+      expect(placed).toBeDefined();
+      const orderId = placed!.id!;
+
+      let testFailed = false;
+      try {
+        const stored = await tc.getOrder({ id: orderId });
+        expect(stored).toBeDefined();
+        expect(stored!.conditions?.length ?? 0).toBeGreaterThan(0);
+        // Supply the updated conditions explicitly; omission preserves the original conditions.
+        const changedValue = '888888.0000';
+        const modification = limitBuyOrder({
+          conditions: conditionalOrder.conditions!.map((condition) => ({ ...condition, value: changedValue })),
+        });
+        const modified = await tc.modifyOrder(orderId, modification);
+        expect(String(modified?.id)).toBe(String(orderId));
+        const updated = await tc.getOrder({ id: orderId });
+        expect(updated?.conditions).toHaveLength(1);
+        expect(updated?.conditions?.[0]?.id).toBe(1);
+        expect(Number(updated?.conditions?.[0]?.value)).toBe(Number(changedValue));
+      } catch (e: any) {
+        const msg = String(e?.message ?? '');
+        if (!matches(msg, TERMINAL_ORDER_PATTERNS) && !isBoundarySkip(msg)) {
+          testFailed = true;
+          throw new Error(`conditional order failed; ${diagnostic(
+            { orderId, order: conditionalOrder }, e,
+          )}`);
+        }
+      } finally {
+        try {
+          await cancelConditionalOrder(orderId, 'conditional order cleanup');
+        } catch (cleanupError) {
+          if (!testFailed) throw cleanupError;
+          console.error('Conditional order cleanup also failed:', cleanupError);
+        }
       }
     });
 

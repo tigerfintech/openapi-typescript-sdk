@@ -43,6 +43,10 @@ export interface Contract {
   isEtf?: boolean;
   supportOvernightTrading?: boolean;
   supportFractionalShare?: boolean;
+  /** Whether conditional orders are supported; absent or null when not supplied. */
+  conditionalOrderSupported?: boolean | null;
+  /** Supported conditional-order types, preserved as upstream strings. */
+  availableConditionalOrderTypes?: string[] | null;
   /** Absent or null when the server provides no special capabilities. */
   orderCapabilities?: OrderCapability[] | null;
   shortMargin?: number;

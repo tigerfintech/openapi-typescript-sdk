@@ -38,8 +38,12 @@ export { PushClient, ConnectionState, SubjectType } from './push';
 export type { PushClientOptions, AccountSubscribeOptions } from './push';
 
 // Models — order
-export type { Order, OrderRequest, ContractLegRequest } from './model/order';
+export type {
+  Order, OrderRequest, ContractLegRequest,
+  OrderConditionRequest, OrderCondition, ConditionContractInfo,
+} from './model/order';
 export { marketOrder, limitOrder, stopOrder, stopLimitOrder } from './model/order-helpers';
+export { mooOrder, mocOrder } from './model/order-helpers';
 export { normalizeOrderStatus } from './model/order-status';
 export type { Contract, OrderCapability } from './model/contract';
 export type { Position } from './model/position';
@@ -110,6 +114,7 @@ export type { NewsStockListRequest, NewsHighlightListRequest } from './model/new
 // Enums
 export {
   OrderStatus, SecurityType, OrderType, TimeInForce, Market,
+  OrderConditionType, OrderConditionOperator, OrderConditionConjunction,
   Currency, QuoteRight, SegmentType, OrderSortBy, CorporateActionType,
   IndustryLevel, SortDirection, OptionAnalysisPeriod, FinancialReportPeriod,
   Language, License, BarPeriod, orderStatusCode,

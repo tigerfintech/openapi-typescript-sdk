@@ -130,7 +130,8 @@ describe('Order JSON 序列化', () => {
       "timeInForce": "DAY",
       "outsideRth": false,
       "market": "US",
-      "currency": "USD"
+      "currency": "USD",
+      "triggerCount": 2
     }`;
     const order: Order = JSON.parse(apiJson);
     expect(order.account).toBe('DU999');
@@ -138,6 +139,7 @@ describe('Order JSON 序列化', () => {
     expect(order.orderId).toBe(600);
     expect(order.avgFillPrice).toBe(200.5);
     expect(order.outsideRth).toBe(false);
+    expect(order.triggerCount).toBe(2);
   });
 });
 

@@ -10,6 +10,8 @@
  * env vars, or TIGEROPEN_PROPS_PATH pointing at a properties file.
  *
  * Gate: TIGER_RUN_INTEG=true must be set, and credentials must be present.
+ * Set TIGER_CONDITIONAL_WRITE_API=true additionally to opt in to the
+ * conditional-order test that places, queries, modifies, and cancels a real order.
  * Env var names are aligned with Java, Python, and Go SDKs so the same CI
  * variables work across all four.
  */
@@ -22,12 +24,18 @@ const ENV_PRIVATE_KEY = 'TIGEROPEN_PRIVATE_KEY';
 const ENV_PROPS_PATH = 'TIGEROPEN_PROPS_PATH';
 const ENV_SERVER_URL = 'TIGEROPEN_SERVER_URL';
 const ENV_RUN_INTEG = 'TIGER_RUN_INTEG';
+const ENV_CONDITIONAL_WRITE_API = 'TIGER_CONDITIONAL_WRITE_API';
 
 const DEFAULT_SERVER_URL = 'https://openapi.tigerfintech.com/gateway';
 
 /** Whether TIGER_RUN_INTEG=true is set. */
 export function isEnabled(): boolean {
   return process.env[ENV_RUN_INTEG] === 'true';
+}
+
+/** Whether the conditional-order integration test may send real writes. */
+export function isConditionalWriteEnabled(): boolean {
+  return process.env[ENV_CONDITIONAL_WRITE_API] === 'true';
 }
 
 /** Whether credentials are available (env vars or props file path). */

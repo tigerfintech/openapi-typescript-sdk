@@ -41,6 +41,8 @@ export interface OrdersRequest {
   endDate?: number;
   limit?: number;
   isBrief?: boolean;
+  /** Optional conditional-order filter; false and null retain their wire values. */
+  isConditionalOrder?: boolean | null;
   /** 订单状态过滤: Invalid / Initial / PendingCancel / Cancelled / Submitted / Filled / Inactive / PendingSubmit */
   states?: string[];
   /** LATEST_CREATED / LATEST_STATUS_UPDATED */

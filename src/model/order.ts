@@ -39,6 +39,40 @@ export interface AlgoParams {
   participationRate?: number;
 }
 
+/** Condition request fields; group IDs and list order are caller-supplied. */
+export interface OrderConditionRequest {
+  id?: number;
+  /** PRICE / ASK_PRICE / BID_PRICE */
+  type?: string;
+  /** Keep the original decimal string, including trailing zeroes. */
+  value?: string;
+  /** EQ / NE / GT / LT / GE / LE */
+  operator?: string;
+  /** AND / OR; may be omitted. */
+  conjunction?: string;
+  /** Trigger contract ID. Use a decimal string for IDs beyond Number.MAX_SAFE_INTEGER. */
+  contractId?: number | string | null;
+  /** RTH / PRE_RTH_POST / OVERNIGHT / FULL / HK_AUC / HK_CTS / HK_AUC_CTS */
+  tradingSessionType?: string;
+}
+
+/** Trigger contract metadata returned by HTTP order details. */
+export interface ConditionContractInfo {
+  secType?: string | null;
+  symbol?: string | null;
+  expiry?: string | null;
+  strike?: string | null;
+  market?: string | null;
+  right?: string | null;
+  contractMajorDescription?: string | null;
+  contractExtraDescription?: string | null;
+}
+
+/** Current condition returned by HTTP order details. */
+export interface OrderCondition extends OrderConditionRequest {
+  contractInfo?: ConditionContractInfo | null;
+}
+
 /** Order response model (returned by order query methods). */
 export interface Order {
   account?: string;
@@ -91,6 +125,9 @@ export interface Order {
   isOpen?: boolean;
   orderDiscount?: number;
   tradingSessionType?: string;
+  conditions?: OrderCondition[] | null;
+  /** 触发次数，可选，由交易系统返回 */
+  triggerCount?: number | null;
   attrDesc?: string;
   attrList?: string[];
 }
@@ -110,10 +147,18 @@ export interface OrderRequest {
   orderId?: number;
   /** BUY / SELL */
   action: string;
-  /** Order type: MKT / LMT / STP / STP_LMT / TRAIL / AM / AL / TWAP / VWAP / OCA */
+  /** Order type: MKT / MOO / MOC / LMT / STP / STP_LMT / TRAIL / AM / AL / TWAP / VWAP / OCA */
   orderType: string;
   /** Total quantity */
   totalQuantity: number;
+  /** Quantity scale, sent only when explicitly provided. */
+  totalQuantityScale?: number;
+  /** Order execution session (e.g. RTH, PRE_RTH, RTH_POST), independent of condition trigger sessions. Omit for the server default. */
+  tradingSessionType?: string;
+  /** Explicit target conditions; response-only contractInfo is never sent. */
+  conditions?: OrderConditionRequest[] | null;
+  /** Trigger threshold, passed through when explicitly provided. */
+  triggerCount?: number | null;
   /** Limit price (required for LMT / STP_LMT) */
   limitPrice?: number;
   /** Stop / trigger price (required for STP / STP_LMT / TRAIL) */
@@ -124,8 +169,6 @@ export interface OrderRequest {
   timeInForce: string;
   /** Allow extended-hours trading */
   outsideRth?: boolean;
-  /** Omnibus/paper trading session, e.g. PRE_RTH or RTH_POST. Omit for the server default. */
-  tradingSessionType?: string;
   /** Attached legs (profit / loss) */
   orderLegs?: OrderLegRequest[];
   /** Algo parameters */

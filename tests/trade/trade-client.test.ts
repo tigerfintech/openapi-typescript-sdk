@@ -6,7 +6,12 @@ import { TradeClient } from '../../src/trade/trade-client';
 import type { HttpClient } from '../../src/client/http-client';
 import { parseApiResponse, type ApiResponse } from '../../src/client/api-response';
 import type { OrderRequest } from '../../src/model/order';
-import type { ContractRequest, OrderCapability } from '../../src';
+import type {
+  OrderCondition,
+  ConditionContractInfo,
+  ContractRequest,
+  OrderCapability,
+} from '../../src';
 import { TigerError } from '../../src/client/errors';
 
 function createMockHttpClient() {
@@ -24,6 +29,92 @@ function capturedBiz(mock: HttpClient): Record<string, unknown> {
   const call = vi.mocked(mock.executeRequest).mock.calls[0][0];
   return JSON.parse(call.bizContent);
 }
+
+describe('MOO/MOC and conditional orders', () => {
+  let mockHttpClient: HttpClient;
+  let tc: TradeClient;
+  const order: OrderRequest = {
+    symbol: 'AAPL', secType: 'STK', action: 'BUY', orderType: 'LMT',
+    totalQuantity: 100, limitPrice: 150, timeInForce: 'DAY', outsideRth: false,
+  };
+  const contractInfo: ConditionContractInfo = {
+    secType: 'OPT', symbol: 'MSFT', expiry: '20261218', strike: '100.0000',
+    market: 'US', right: 'CALL', contractMajorDescription: '触发合约', contractExtraDescription: '',
+  };
+  const conditions: OrderCondition[] = [
+    { id: 1, type: 'PRICE', value: '100.0000', operator: 'GE', conjunction: 'OR',
+      contractId: '9223372036854775807', tradingSessionType: 'PRE_RTH_POST', contractInfo },
+    { id: 2, type: 'ASK_PRICE', value: '100.2500', operator: 'LT',
+      contractId: '9007199254740993', tradingSessionType: 'OVERNIGHT',
+      contractInfo: { ...contractInfo, symbol: 'GOOG', strike: '000100.2500', right: 'PUT' } },
+    { id: 2, type: 'BID_PRICE', value: '99.0000', operator: 'NE', conjunction: 'AND',
+      contractId: 42, tradingSessionType: 'HK_AUC_CTS', contractInfo: null },
+  ];
+  const expectedConditions = [
+    { id: 1, type: 'PRICE', value: '100.0000', operator: 'GE', conjunction: 'OR',
+      contract_id: '9223372036854775807', trading_session_type: 'PRE_RTH_POST' },
+    { id: 2, type: 'ASK_PRICE', value: '100.2500', operator: 'LT',
+      contract_id: '9007199254740993', trading_session_type: 'OVERNIGHT' },
+    { id: 2, type: 'BID_PRICE', value: '99.0000', operator: 'NE', conjunction: 'AND',
+      contract_id: 42, trading_session_type: 'HK_AUC_CTS' },
+  ];
+
+  beforeEach(() => {
+    mockHttpClient = createMockHttpClient();
+    tc = new TradeClient(mockHttpClient, 'test_account', 'test_secret');
+    vi.mocked(mockHttpClient.executeRequest).mockResolvedValue(successResponse({ id: 123 }));
+  });
+
+  it('place_order sends conditions as seven fields with the explicit trigger_count', async () => {
+    const request = { ...order, conditions, triggerCount: 3 };
+    await tc.placeOrder(request);
+    const call = vi.mocked(mockHttpClient.executeRequest).mock.calls[0][0];
+    expect(call.method).toBe('place_order');
+    expect(JSON.parse(call.bizContent)).toEqual({
+      account: 'test_account', secret_key: 'test_secret', symbol: 'AAPL', sec_type: 'STK',
+      action: 'BUY', order_type: 'LMT', total_quantity: 100, limit_price: 150,
+      time_in_force: 'DAY', outside_rth: false, trigger_count: 3,
+      conditions: expectedConditions,
+    });
+    expect(Object.keys(JSON.parse(call.bizContent).conditions[1]).slice(-2))
+      .toEqual(['contract_id', 'trading_session_type']);
+    expect(call.bizContent).not.toMatch(/contract_?info/i);
+    expect(conditions[0].contractInfo).toEqual(contractInfo);
+  });
+
+  it('OCA 子订单的 conditions 同样只上送七个请求字段', async () => {
+    await tc.placeOrder({ ...order, ocaOrders: [{ ...order, conditions }] });
+    const biz = capturedBiz(mockHttpClient);
+    expect((biz.oca_orders as Array<Record<string, unknown>>)[0].conditions).toEqual(expectedConditions);
+    expect(JSON.stringify(biz)).not.toMatch(/contract_?info/i);
+  });
+
+  it('modify sends explicit conditions and returns the ID receipt', async () => {
+    const result = await tc.modifyOrder('28868646234578944', { ...order, conditions });
+    const call = vi.mocked(mockHttpClient.executeRequest).mock.calls[0][0];
+    expect(call.method).toBe('modify_order');
+    expect(capturedBiz(mockHttpClient)).toEqual({
+      account: 'test_account', secret_key: 'test_secret', id: '28868646234578944',
+      symbol: 'AAPL', sec_type: 'STK', action: 'BUY', order_type: 'LMT', total_quantity: 100,
+      limit_price: 150, time_in_force: 'DAY', outside_rth: false,
+      conditions: expectedConditions,
+    });
+    expect(result).toEqual({ id: 123 });
+    expect(mockHttpClient.executeRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, null, []])('keeps conditions %s without supplying a default count', async (conditionList) => {
+    await tc.placeOrder({ ...order, conditions: conditionList });
+    await tc.previewOrder({ ...order, conditions: conditionList });
+    await tc.modifyOrder(123, { ...order, conditions: conditionList });
+    for (const [call] of vi.mocked(mockHttpClient.executeRequest).mock.calls) {
+      const biz = JSON.parse(call.bizContent);
+      expect(biz).not.toHaveProperty('trigger_count');
+      if (conditionList === undefined) expect(biz).not.toHaveProperty('conditions');
+      else expect(biz.conditions).toEqual(conditionList);
+    }
+  });
+});
 
 describe('TradeClient', () => {
   let mockHttpClient: HttpClient;

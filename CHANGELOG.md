@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-31
+
+### New
+
+- 支持条件订单的创建、预览和改单，并提供可从 SDK 根入口导入的条件类型、比较运算符和组合关系枚举。触发次数可在创建和创建预览时显式指定，改单不支持修改触发次数。
+- 订单查询返回条件详情，订单列表支持按是否为条件单筛选，合约查询可查看条件单支持情况。
+- 新增开盘市价单 `mooOrder` 和收盘市价单 `mocOrder`，支持下单和预览，默认使用常规交易时段。适用于符合条件的美股 STK / FCN 订单，受交易时段限制，模拟盘不支持。
+
 ## [0.5.11] - 2026-12-06
 
 ### New
